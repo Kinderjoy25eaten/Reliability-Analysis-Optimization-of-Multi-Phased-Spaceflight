@@ -155,7 +155,7 @@ Execution times are hardware-dependent. These results represent simulated outcom
 - Hardware parameters represent illustrative simulation assumptions rather than validated spacecraft specifications.
 - PSO is a heuristic optimization method and does not guarantee global optimality.
 - Recursive enumeration of mission branches may become computationally expensive for larger mission graphs.
-- - All phase durations and rate parameters use consistent abstract simulation time units.
+- All phase durations and rate parameters use consistent abstract simulation time units.
 - The current mission evaluator supports conjunction-based component survival requirements (AND logic).
 
 ## Technologies Used
