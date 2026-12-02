@@ -1,75 +1,148 @@
 
-<a href="https://colab.research.google.com/github/Kinderjoy25eaten/Reliability-Analysis-Optimization-of-Multi-Phased-Spaceflight/blob/main/advanced_model.ipynb">
-  <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
+# Reliability Analysis and Optimization of Multi-Phased Spaceflight
 
-  <a href="https://colab.research.google.com/github/Kinderjoy25eaten/Reliability-Analysis-Optimization-of-Multi-Phased-Spaceflight/blob/main/baseline_model.ipynb">
-  <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/>
-</a>
-  
-## Reliability Analysis & Optimization of Multi-Phased Spaceflight
+A Python-based academic simulation and optimization framework for evaluating the reliability of phased-mission systems under mixed redundancy strategies.
 
-A Python-based simulation and optimization framework for evaluating Phased-Mission Systems (PMS) under a Mixed Redundancy Strategy (MRS). The objective of this codebase is to maximize Crew Survival Probability (CSP) and Mission Success Probability (MSP) while strictly adhering to system weight and cost constraints.
+The project investigates how hardware redundancy, component failures, maintenance and phase-transition shocks influence crew survival probability
+ under system weight and cost constraints.
 
-This implementation extends standard textbook reliability models by incorporating physical operational constraints, specifically thermal load-sharing, transition damage, and continuous online maintenance via a Birth-Death Markov process.
+## Project Objectives
 
-## Core Architecture: Dynamic Path Generation
+- Model component reliability using Continuous-Time Markov Chains (CTMCs).
+- Evaluate mission outcomes using a graph-based representation of mission phases and rescue operations.
+- Optimize hardware redundancy using discrete Particle Swarm Optimization (PSO).
+- Compare non-repairable and repairable system reliability models.
 
-Instead of relying on static, hardcoded Boolean Decision Diagrams (BDDs) derived by hand, this engine uses a **Depth-First Search (DFS)** algorithm to dynamically map chronological path requirements directly from a mission graph dictionary. 
+## Mission Architecture
 
-> **Why this matters:** This architectural choice ensures the reliability engine is infinitely scalable. Mission phases, failure branches, and rescue operations can be added or modified without rewriting the underlying probability logic.
+The simulated mission consists of four sequential operational phases and a rescue phase.
 
----
+```text
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Mission Success
+   │         │         │         │
+   └─────────┴─────────┴─────────┘
+                  │ Failure
+                  ▼
+              Rescue Phase
+               /       \
+         Crew Saved   Total Loss
+```
 
-## Repository Breakdown
+Each mission phase requires a specified set of component groups to remain operational at the phase boundary.
 
-### 1. `baseline_model.ipynb` (The Control)
-Evaluates hardware using a standard Continuous-Time Markov Chain (CTMC) formulated as a *Pure Death Process* (components cannot be repaired). 
-* **Continuous Switch Failure ($\lambda_s$):** Models the continuous degradation of active switching sensors.
-* **On-Demand Switch Jamming ($\rho$):** Models the discrete probability of a switch failing to activate a Cold Standby unit.
+Crew survival probability includes both successful mission completion and successful rescue following mission failure.
 
-### 2. `advanced_model.ipynb` (The Operational Model)
-Introduces physical stressors and a state-dependent stochastic process to evaluate how active human maintenance changes optimal system design.
-* **Cascading Load-Share Failures ($\gamma$):** A dynamic multiplier that penalizes "Hot Standby" architectures. As active units fail, the thermal and mechanical stress on the remaining active units increases, accelerating their failure rate.
-* **Phase Transition Shocks ($S$):** Discrete damage matrices applied exactly at phase boundaries to simulate violent environmental changes, such as rocket staging or atmospheric re-entry vibrations.
-* **Continuous Online Maintenance ($\mu$):** Replaces the textbook "non-repairable" assumption with an active Birth-Death process, allowing probability mass to flow back toward perfect health.
+## Mathematical Models
 
----
+### 1. Baseline Model
 
-## The Mathematical Engine
+The baseline model uses a non-repairable CTMC based on a pure-death process.
 
-Both models utilize an Adaptive Particle Swarm Optimization (APSO) algorithm to find the optimal redundancy vector $\vec{X} = \{n_H, n_C, n_o\}$. 
+It incorporates:
 
-In the **Advanced Model**, the engine dynamically evaluates the system state based on mission phase activity:
+- Hot and cold standby redundancy.
+- Component failure rates.
+- Continuous switching-system failures.
+- On-demand switching failures.
 
-* **During Active Phases (Online Maintenance & Thermal Stress):** The engine simulates simultaneous wear and repair. The damage matrix is state-dependent, incorporating the **cascading multiplier ($\gamma$)** where the failure rate at degradation state $i$ scales as $\lambda \cdot \gamma^i$.
-  $$Q_{net} = Q_{damage}(\lambda, \gamma) + Q_{repair}(\mu)$$
-* **During Idle Phases (System Recovery):** When a component is not required for the current phase, the damage matrix is dropped, isolating the continuous restoration force.
-  $$Q_{net} = Q_{repair}(\mu)$$
+### 2. Advanced Model
 
-Timeline probabilities are calculated using the continuous matrix exponential, intercepted by **discrete Phase Transition Shocks ($S$)** applied exactly at phase boundaries:
-$$P_{current}(t) = P_{current}(0)e^{Q_{net}t}$$
-$$P_{next}(0) = P_{current}(t_{end}) \cdot S$$
+The advanced model extends the baseline by incorporating:
 
-## Computational Complexity
+- State-dependent cascading failure rates.
+- Phase-transition shock matrices.
+- Continuous maintenance and repair.
+- Birth-death Markov processes.
 
-To prevent the "state-space explosion" typically associated with global Markov models, this framework isolates transition matrices to the component level (usually $4 \times 4$ or $5 \times 5$ arrays). 
+Component state probabilities are propagated using the matrix exponential:
 
-**Total Time Complexity:**
-$$O(I \cdot P \cdot M \cdot N \cdot K \cdot S^3)$$
+$$P(t)=P(0)e^{Qt}$$
 
-* $I, P$: PSO Iterations and Particles.
-* $M$: Number of valid mission paths generated by DFS.
-* $N, K$: Number of Components and Phases.
-* $S$: Localized state-space size ($n_H + n_C + 2$).
+For active components in the advanced model:
 
-By keeping $S$ localized, computing the matrix exponential remains computationally trivial. A standard optimization swarm (30 particles, 40 iterations) evaluates thousands of path configurations and converges in under 10 seconds on consumer hardware.
+$$Q_{net}=Q_{damage}+Q_{repair}$$
 
----
+For inactive components, the model assumes repair-only dynamics:
 
-## Discussion of Results
+$$Q_{net}=Q_{repair}$$
 
-Testing revealed that transitioning from a Pure-Death model to a Birth-Death repair process fundamentally changes the optimizer's behavior. 
+The mission probability evaluator uses mutually exclusive success and failure branches and conditions component distributions on preceding phase outcomes.
 
-Instead of hoarding heavy Cold Standby units to survive environmental shocks ($S$) and thermal cascades ($\gamma$), the PSO algorithm learns to structurally exploit the active repair rates ($\mu$). It mathematically favors components with high repairability, creating an asymmetric architecture where continuous human intervention effectively neutralizes physical degradation. 
+## Optimization
 
-**Conclusion:** Assuming spaceflight hardware is strictly "non-repairable" leads to significantly sub-optimal and overweight spacecraft designs. A dynamic operational model allows for much smarter, hardware-specific engineering trade-offs.
+Discrete Particle Swarm Optimization searches for feasible redundancy configurations:
+
+$$X=(n_H,n_C,n_o)$$
+
+where:
+
+- $n_H$: Additional hot standby units.
+- $n_C$: Additional cold standby units.
+- $n_o$: Additional online units.
+
+The objective is to find a configuration with high crew survival probability subject to:
+
+- Maximum system weight: 230 kg.
+- Maximum system cost: 220 million cost units.
+
+The default optimization uses 30 particles and 40 iterations with a fixed random seed for reproducibility.
+
+## Repository Structure
+
+```text
+.
+├── baseline_model.ipynb
+├── advanced_model.ipynb
+├── mission_probability.py
+├── requirements.txt
+└── README.md
+```
+
+- `baseline_model.ipynb`: Non-repairable reliability model and optimization.
+- `advanced_model.ipynb`: Repairable reliability model with cascading failures and transition shocks.
+- `mission_probability.py`: Shared recursive mission probability evaluator.
+- `requirements.txt`: Python dependencies.
+
+## Installation and Usage
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Kinderjoy25eaten/Reliability-Analysis-Optimization-of-Multi-Phased-Spaceflight.git
+cd Reliability-Analysis-Optimization-of-Multi-Phased-Spaceflight
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Launch Jupyter Notebook:
+
+```bash
+jupyter notebook
+```
+
+Open and execute either notebook from top to bottom.
+
+The notebooks report the best redundancy configuration found, crew survival probability, execution time, system weight, system cost and optimization convergence.
+
+## Model Assumptions and Limitations
+
+- Component groups are assumed to be statistically independent.
+- Mission success conditions are evaluated at phase boundaries.
+- Rescue operations begin immediately after an unsuccessful mission phase.
+- Hardware parameters represent illustrative simulation assumptions rather than validated spacecraft specifications.
+- PSO is a heuristic optimization method and does not guarantee global optimality.
+- Recursive enumeration of mission branches may become computationally expensive for larger mission graphs.
+
+## Technologies Used
+
+Python, NumPy, SciPy, Matplotlib, Jupyter Notebook.
+
+## Academic Context
+
+Originally developed as an undergraduate optimization course project at the Indian Institute of Technology Guwahati. The implementation was subsequently revised to improve mission probability calculations and reproducibility.
+
+This project is intended for academic exploration of reliability engineering, stochastic modeling and numerical optimization, not operational aerospace certification.
