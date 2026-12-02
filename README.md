@@ -128,6 +128,25 @@ Open and execute either notebook from top to bottom.
 
 The notebooks report the best redundancy configuration found, crew survival probability, execution time, system weight, system cost and optimization convergence.
 
+## Experimental Results
+
+Both models were evaluated using 30 particles, 40 PSO iterations and a random seed of 42.
+
+| Metric | Baseline Model | Advanced Model |
+|---|---:|---:|
+| Crew Survival Probability | 65.6733% | 85.2716% |
+| System Weight | 225 kg | 230 kg |
+| System Cost | 215 M | 213 M |
+| Execution Time | 1.88 s | 1.61 s |
+
+Both configurations satisfy the maximum weight constraint of 230 kg and cost constraint of 220 M.
+
+The advanced model produces a modeled crew survival probability approximately 19.60 percentage points higher than the baseline under the specified simulation assumptions.
+
+The baseline model allocates two additional cold standby units to component A, whereas the advanced model distributes them between components A and C.
+
+Execution times are hardware-dependent. These results represent simulated outcomes rather than validated spacecraft reliability predictions.
+
 ## Model Assumptions and Limitations
 
 - Component groups are assumed to be statistically independent.
